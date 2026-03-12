@@ -1,97 +1,83 @@
+import java.io.*;
 import java.util.*;
 
 /**
  * BookMyStayApp
  *
- * UC11: Concurrent Booking Simulation
- * Demonstrates thread-safe booking using synchronization.
+ * UC12: Data Persistence & System Recovery
+ * Demonstrates saving and restoring system state using serialization.
  *
- * @version 11.0
+ * @version 12.0
  */
 
-/* Reservation request */
-class Reservation {
+/* Reservation record */
+class Reservation implements Serializable {
 
+    private static final long serialVersionUID = 1L;
+
+    String reservationId;
     String guestName;
     String roomType;
 
-    public Reservation(String guestName, String roomType) {
+    public Reservation(String reservationId, String guestName, String roomType) {
+        this.reservationId = reservationId;
         this.guestName = guestName;
         this.roomType = roomType;
     }
 }
 
-/* Shared inventory */
-class InventoryService {
+/* System state container */
+class SystemState implements Serializable {
 
-    private Map<String, Integer> inventory = new HashMap<>();
+    private static final long serialVersionUID = 1L;
 
-    public InventoryService() {
-        inventory.put("Single Room", 2);
-        inventory.put("Double Room", 1);
-    }
+    Map<String, Integer> inventory;
+    List<Reservation> bookingHistory;
 
-    /* Critical section */
-    public synchronized boolean allocateRoom(String roomType) {
-
-        int available = inventory.getOrDefault(roomType, 0);
-
-        if (available > 0) {
-            inventory.put(roomType, available - 1);
-            return true;
-        }
-
-        return false;
-    }
-
-    public void displayInventory() {
-
-        System.out.println("\nFinal Inventory State:");
-
-        for (String type : inventory.keySet()) {
-            System.out.println(type + " Available: " + inventory.get(type));
-        }
-    }
-}
-
-/* Shared booking queue */
-class BookingQueue {
-
-    private Queue<Reservation> queue = new LinkedList<>();
-
-    public synchronized void addRequest(Reservation r) {
-        queue.offer(r);
-    }
-
-    public synchronized Reservation getNextRequest() {
-        return queue.poll();
-    }
-}
-
-/* Booking processor thread */
-class BookingProcessor extends Thread {
-
-    private BookingQueue queue;
-    private InventoryService inventory;
-
-    public BookingProcessor(BookingQueue queue, InventoryService inventory) {
-        this.queue = queue;
+    public SystemState(Map<String, Integer> inventory, List<Reservation> bookingHistory) {
         this.inventory = inventory;
+        this.bookingHistory = bookingHistory;
+    }
+}
+
+/* Persistence service */
+class PersistenceService {
+
+    private static final String FILE_NAME = "system_state.dat";
+
+    /* Save system state */
+    public void saveState(SystemState state) {
+
+        try (ObjectOutputStream out =
+                     new ObjectOutputStream(new FileOutputStream(FILE_NAME))) {
+
+            out.writeObject(state);
+            System.out.println("System state saved successfully.");
+
+        } catch (IOException e) {
+            System.out.println("Error saving system state.");
+        }
     }
 
-    public void run() {
+    /* Load system state */
+    public SystemState loadState() {
 
-        Reservation r;
+        try (ObjectInputStream in =
+                     new ObjectInputStream(new FileInputStream(FILE_NAME))) {
 
-        while ((r = queue.getNextRequest()) != null) {
+            System.out.println("System state restored successfully.");
+            return (SystemState) in.readObject();
 
-            boolean allocated = inventory.allocateRoom(r.roomType);
+        } catch (Exception e) {
 
-            if (allocated) {
-                System.out.println(r.guestName + " successfully booked a " + r.roomType);
-            } else {
-                System.out.println(r.guestName + " booking failed. No rooms available.");
-            }
+            System.out.println("No valid persistence file found. Starting fresh.");
+
+            Map<String, Integer> inventory = new HashMap<>();
+            inventory.put("Single Room", 5);
+            inventory.put("Double Room", 3);
+            inventory.put("Suite Room", 2);
+
+            return new SystemState(inventory, new ArrayList<>());
         }
     }
 }
@@ -100,30 +86,26 @@ public class BookMyStayApp {
 
     public static void main(String[] args) {
 
-        BookingQueue queue = new BookingQueue();
-        InventoryService inventory = new InventoryService();
+        PersistenceService persistence = new PersistenceService();
 
-        /* Simulate simultaneous requests */
-        queue.addRequest(new Reservation("Alice", "Single Room"));
-        queue.addRequest(new Reservation("Bob", "Single Room"));
-        queue.addRequest(new Reservation("Charlie", "Single Room"));
-        queue.addRequest(new Reservation("David", "Double Room"));
-        queue.addRequest(new Reservation("Eva", "Double Room"));
+        /* Load previous system state */
+        SystemState state = persistence.loadState();
 
-        /* Multiple threads processing requests */
-        Thread t1 = new BookingProcessor(queue, inventory);
-        Thread t2 = new BookingProcessor(queue, inventory);
+        /* Display recovered inventory */
+        System.out.println("\nRecovered Inventory:");
 
-        t1.start();
-        t2.start();
-
-        try {
-            t1.join();
-            t2.join();
-        } catch (InterruptedException e) {
-            e.printStackTrace();
+        for (String type : state.inventory.keySet()) {
+            System.out.println(type + " Available: " + state.inventory.get(type));
         }
 
-        inventory.displayInventory();
+        /* Simulate new booking */
+        Reservation newBooking = new Reservation("R101", "Alice", "Single Room");
+        state.bookingHistory.add(newBooking);
+        state.inventory.put("Single Room", state.inventory.get("Single Room") - 1);
+
+        System.out.println("\nNew booking added.");
+
+        /* Save updated state before shutdown */
+        persistence.saveState(state);
     }
 }
