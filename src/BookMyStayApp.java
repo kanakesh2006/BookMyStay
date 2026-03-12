@@ -1,63 +1,80 @@
-import java.util.LinkedList;
-import java.util.Queue;
+import java.util.*;
 
 /**
  * BookMyStayApp
  *
- * UC5: Booking Request Intake using Queue (FIFO)
- * Demonstrates fair ordering of booking requests.
+ * UC7: Add-On Service Selection
+ * Demonstrates attaching optional services to a reservation.
  *
- * @version 5.0
+ * @version 7.0
  */
 
-/* Reservation represents a guest booking request */
-class Reservation {
+/* Represents an optional add-on service */
+class Service {
 
-    private String guestName;
-    private String roomType;
+    private String name;
+    private double price;
 
-    public Reservation(String guestName, String roomType) {
-        this.guestName = guestName;
-        this.roomType = roomType;
+    public Service(String name, double price) {
+        this.name = name;
+        this.price = price;
     }
 
-    public String getGuestName() {
-        return guestName;
+    public double getPrice() {
+        return price;
     }
 
-    public String getRoomType() {
-        return roomType;
-    }
-
-    public void display() {
-        System.out.println("Guest: " + guestName + " | Requested Room: " + roomType);
+    public String getName() {
+        return name;
     }
 }
 
-/* Queue managing booking requests */
-class BookingRequestQueue {
+/* Manages add-on services linked to reservations */
+class AddOnServiceManager {
 
-    private Queue<Reservation> requestQueue = new LinkedList<>();
+    private Map<String, List<Service>> reservationServices = new HashMap<>();
 
-    /* Add booking request */
-    public void addRequest(Reservation reservation) {
-        requestQueue.offer(reservation);
-        System.out.println("Booking request received for " + reservation.getGuestName());
+    /* Add service to reservation */
+    public void addService(String reservationId, Service service) {
+
+        reservationServices.putIfAbsent(reservationId, new ArrayList<>());
+        reservationServices.get(reservationId).add(service);
+
+        System.out.println("Service added: " + service.getName() +
+                " for Reservation ID: " + reservationId);
     }
 
-    /* Display current queue */
-    public void displayQueue() {
+    /* Display services for reservation */
+    public void displayServices(String reservationId) {
 
-        System.out.println("\nCurrent Booking Request Queue:\n");
+        List<Service> services = reservationServices.get(reservationId);
 
-        if (requestQueue.isEmpty()) {
-            System.out.println("No pending requests.");
+        if (services == null || services.isEmpty()) {
+            System.out.println("No add-on services selected.");
             return;
         }
 
-        for (Reservation r : requestQueue) {
-            r.display();
+        System.out.println("\nSelected Services for Reservation " + reservationId + ":");
+
+        for (Service s : services) {
+            System.out.println("- " + s.getName() + " : " + s.getPrice());
         }
+    }
+
+    /* Calculate total add-on cost */
+    public double calculateTotalCost(String reservationId) {
+
+        List<Service> services = reservationServices.get(reservationId);
+
+        if (services == null) return 0;
+
+        double total = 0;
+
+        for (Service s : services) {
+            total += s.getPrice();
+        }
+
+        return total;
     }
 }
 
@@ -65,14 +82,21 @@ public class BookMyStayApp {
 
     public static void main(String[] args) {
 
-        BookingRequestQueue bookingQueue = new BookingRequestQueue();
+        AddOnServiceManager manager = new AddOnServiceManager();
 
-        /* Guests submit booking requests */
-        bookingQueue.addRequest(new Reservation("Alice", "Single Room"));
-        bookingQueue.addRequest(new Reservation("Bob", "Double Room"));
-        bookingQueue.addRequest(new Reservation("Charlie", "Suite Room"));
+        String reservationId = "R101";
 
-        /* Display queued requests */
-        bookingQueue.displayQueue();
+        /* Guest selects services */
+        manager.addService(reservationId, new Service("Breakfast", 300));
+        manager.addService(reservationId, new Service("Airport Pickup", 800));
+        manager.addService(reservationId, new Service("Spa Access", 1200));
+
+        /* Display selected services */
+        manager.displayServices(reservationId);
+
+        /* Calculate additional cost */
+        double total = manager.calculateTotalCost(reservationId);
+
+        System.out.println("\nTotal Add-On Cost: " + total);
     }
 }
